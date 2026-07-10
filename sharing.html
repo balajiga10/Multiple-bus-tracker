@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sharing Location - Live Bus Tracker</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 1.5rem;
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container {
+            max-width: 700px;
+            width: 100%;
+            background-color: #fff;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        }
+        h1 {
+            margin-top: 0;
+            text-align: center;
+        }
+        #my-map {
+            height: 450px;
+            width: 100%;
+            border-radius: 8px;
+            margin-top: 1rem;
+            border: 1px solid #ddd;
+        }
+        #status {
+            text-align: center;
+            margin-top: 1rem;
+            font-weight: 600;
+        }
+        .status-success { color: #28a745; }
+        .status-error { color: #d9534f; }
+        
+        .btn-exit {
+            background-color: #d9534f; /* Red */
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 1rem;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 1.5rem;
+            transition: all 0.2s ease;
+        }
+        .btn-exit:hover {
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>You are sharing your location</h1>
+        <div id="status">Connecting to GPS...</div>
+        
+        <div id="my-map"></div>
+
+        <button id="exit-bus-btn" class="btn-exit">Exit Bus (Stop Sharing)</button>
+    </div>
+
+    <script>
+        // --- Get Elements ---
+        const statusEl = document.getElementById('status');
+        const exitButton = document.getElementById('exit-bus-btn');
+        
+        // --- Map Variables ---
+        let myMap = null;
+        let myMarker = null;
+        let watchId = null; // This will store the ID of our location watcher
+
+        // --- Bus Details (from URL) ---
+        const urlParams = new URLSearchParams(window.location.search);
+        const busDetails = {
+            busNumber: urlParams.get('busNumber'),
+            busName: urlParams.get('busName'),
+            route: urlParams.get('route'),
+            comments: urlParams.get('comments')
+        };
+
+        // --- 1. Main function to start everything ---
+        function startSharing() {
+            if (!busDetails.busNumber) {
+                showError('Error: No Bus ID found. Please go back and retry.');
+                return;
+            }
+
+            // --- Initialize Map ---
+            myMap = L.map('my-map').setView([13.2160, 77.7262], 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(myMap);
+
+            // --- Geolocation ---
+            if (!navigator.geolocation) {
+                showError('Geolocation is not supported by your browser.');
+                return;
+            }
+
+            // Start watching the position
+            watchId = navigator.geolocation.watchPosition(
+                locationUpdateSuccess, 
+                locationUpdateError, 
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
+        }
+
+        // --- 2. Called on every location update ---
+        function locationUpdateSuccess(position) {
+            const lat = position.coords.latitude;
+            const lon = position.coords.longitude;
+
+            // Update the local map
+            updateMyMap(lat, lon);
+
+            // Prepare all data to send
+            const data = {
+                ...busDetails, // Add all bus details
+                latitude: lat,
+                longitude: lon,
+                timestamp: new Date().toISOString()
+            };
+
+            // Send data to the backend
+            fetch('/update_location', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    showSuccess(`Sharing as: ${busDetails.busName} (${busDetails.busNumber})`);
+                } else {
+                    showError('Server Error. Trying again...');
+                }
+            })
+            .catch(err => {
+                showError('Connection Error. Trying again...');
+            });
+        }
+
+        // --- 3. Called when "Exit Bus" is clicked ---
+        exitButton.addEventListener('click', () => {
+            if (watchId) {
+                navigator.geolocation.clearWatch(watchId); // Stop getting location
+            }
+
+            // Tell server to delete this bus
+            fetch('/stop_sharing', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ busNumber: busDetails.busNumber })
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    // Redirect back to home page
+                    window.location.href = '/'; 
+                } else {
+                    alert('Error stopping session. Please close this tab.');
+                }
+            })
+            .catch(err => {
+                alert('Connection error. Please close this tab.');
+            });
+        });
+
+
+        // --- Helper Functions ---
+        function updateMyMap(lat, lon) {
+            const latLng = [lat, lon];
+            if (myMarker) {
+                myMarker.setLatLng(latLng);
+            } else {
+                myMarker = L.marker(latLng).addTo(myMap);
+                myMarker.bindPopup("<b>This is you!</b>").openPopup();
+            }
+            myMap.setView(latLng, 16);
+        }
+        
+        function locationUpdateError() {
+            showError('Unable to get location. Please grant permission.');
+        }
+        function showSuccess(message) {
+            statusEl.textContent = message;
+            statusEl.className = 'status-success';
+        }
+        function showError(message) {
+            statusEl.textContent = message;
+            statusEl.className = 'status-error';
+        }
+
+        // --- Run on page load ---
+        startSharing();
+
+    </script>
+</body>
+</html>

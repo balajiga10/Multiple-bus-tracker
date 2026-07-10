@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Bus Tracker</title>
+    <style>
+        /* --- Global Styles --- */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f0f2f5; /* Light gray background */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            color: #333;
+        }
+
+        /* --- Main Content Card --- */
+        .tracker-container {
+            background-color: #ffffff;
+            padding: 2.5rem 3rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+            text-align: center;
+            max-width: 500px;
+            width: 90%;
+        }
+
+        /* --- Text Elements --- */
+        h1 {
+            font-size: 2rem;
+            margin-top: 0;
+            margin-bottom: 0.5rem;
+            color: #1c1e21;
+        }
+
+        .subtitle {
+            font-size: 1rem;
+            color: #606770;
+            margin-bottom: 2rem;
+        }
+
+        .error-message {
+            color: #d9534f; /* Red for error */
+            font-size: 0.9rem;
+            margin-top: 1.5rem;
+            min-height: 1.2em; /* Reserve space even if empty */
+        }
+
+        /* --- Button Group --- */
+        .button-group {
+            display: flex;
+            justify-content: center;
+            gap: 1rem; /* Space between buttons */
+            flex-wrap: wrap; /* Allows buttons to stack on small screens */
+        }
+
+        /* --- Button Styling --- */
+        .btn {
+            border: none;
+            border-radius: 8px;
+            padding: 1rem 1.5rem;
+            font-size: 1rem;
+            font-weight: bold;
+            color: #ffffff;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            flex-grow: 1; /* Makes buttons share space */
+            min-width: 180px; /* Prevents buttons from getting too small */
+            
+            /* --- THIS LINE IS ADDED --- */
+            /* This makes the <a> tag look like a button (no underline) */
+            text-decoration: none; 
+        }
+
+        .btn:hover {
+            opacity: 0.9;
+            transform: scale(1.02); /* Slight zoom on hover */
+        }
+
+        .btn .subtext {
+            display: block;
+            font-weight: normal;
+            font-size: 0.85rem;
+            margin-top: 4px;
+        }
+
+        /* Specific Button Colors */
+        .btn-bus {
+            background-color: #007bff; /* Primary Blue */
+        }
+
+        .btn-tracker {
+            background-color: #28a745; /* Success Green */
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="tracker-container">
+        <h1>Live Bus Tracker</h1>
+        <p class="subtitle">Please select your role:</p>
+
+        <div class="button-group">
+            
+            <a href="bus_setup.html" class="btn btn-bus">
+                I am the Bus
+                <span class="subtext">(Share Location)</span>
+            </a>
+            
+
+
+
+
+            <a href="tracker.html" class="btn btn-tracker">
+    I am Tracking
+    <span class="subtext">(View Location)</span>
+</a>
+        </div>
+
+        <p class="error-message">
+            Error connecting to service. Please refresh.
+        </p>
+    </div>
+
+</body>
+</html>

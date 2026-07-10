@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bus Setup - Live Bus Tracker</title>
+    <style>
+        /* All the CSS styles from before are the same... */
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f0f2f5; margin: 0; padding: 2rem; color: #333; }
+        .page-container { max-width: 550px; margin: 0 auto; }
+        h1 { text-align: center; color: #1c1e21; font-size: 2.25rem; margin-bottom: 1.5rem; }
+        .form-card { background-color: #ffffff; padding: 2.5rem; border-radius: 12px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08); }
+        h2 { text-align: center; font-size: 1.75rem; margin-top: 0; margin-bottom: 2rem; color: #1c1e21; }
+        .form-group { margin-bottom: 1.5rem; }
+        label { display: block; font-weight: 600; color: #606770; margin-bottom: 0.5rem; }
+        input[type="text"], select { width: 100%; padding: 0.85rem; font-size: 1rem; border: 1px solid #dddfe2; border-radius: 8px; box-sizing: border-box; }
+        #bus-comments { color: #333; }
+        .button-group { margin-top: 2rem; display: flex; flex-direction: column; gap: 0.75rem; }
+        .btn { display: block; text-align: center; border: none; border-radius: 8px; padding: 1rem; font-size: 1rem; font-weight: bold; color: #ffffff; cursor: pointer; transition: all 0.2s ease-in-out; text-decoration: none; }
+        .btn:disabled { background-color: #6c757d; cursor: not-allowed; }
+        .btn:hover:not(:disabled) { opacity: 0.9; }
+        .btn-primary { background-color: #007bff; }
+        .btn-secondary { background-color: #6c757d; }
+        #status-message { text-align: center; margin-top: 1.5rem; font-weight: 600; }
+        .status-error { color: #d9534f; }
+    </style>
+</head>
+<body>
+
+    <div class="page-container">
+        <h1>Live Bus Route Tracker</h1>
+
+        <div class="form-card">
+            <h2>Bus Setup</h2>
+
+            <form id="bus-setup-form">
+                <div class="form-group">
+                    <label for="bus-number">Bus Number (Unique ID, e.g., "401-K")</label>
+                    <input type="text" id="bus-number" name="bus-number" required>
+                </div>
+                <div class="form-group">
+                    <label for="bus-name">Bus Name (e.g., "City Express")</label>
+                    <input type="text" id="bus-name" name="bus-name" required>
+                </div>
+                <div class="form-group">
+                    <label for="bus-route">Select Your Route</label>
+                    <select id="bus-route" name="bus-route">
+                        <option value="route-a">Route A (City Loop)</option>
+                        <option value="route-b">Route B (Metro Link)</option>
+                        <option value="route-c">Route C (Airport Shuttle)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="bus-comments">Initial Comments</label>
+                    <input type="text" id="bus-comments" name="bus-comments" value="On schedule">
+                </div>
+                <div class="button-group">
+                    <button type="submit" class="btn btn-primary" id="start-sharing-btn">Start Sharing Location</button>
+                    <a href="/" class="btn btn-secondary">Back</a>
+                </div>
+            </form>
+            <div id="status-message"></div>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('bus-setup-form');
+        const startButton = document.getElementById('start-sharing-btn');
+        const statusMessage = document.getElementById('status-message');
+
+        form.addEventListener('submit', function(event) {
+            // Stop the page from reloading
+            event.preventDefault(); 
+            
+            // Get data from the form
+            const busNumber = document.getElementById('bus-number').value;
+            const busName = document.getElementById('bus-name').value;
+            const route = document.getElementById('bus-route').value;
+            const comments = document.getElementById('bus-comments').value;
+
+            if (!busNumber || !busName) {
+                statusMessage.textContent = 'Please fill out Bus Number and Bus Name.';
+                statusMessage.className = 'status-error';
+                return;
+            }
+
+            // Disable button
+            startButton.disabled = true;
+            startButton.textContent = 'Redirecting...';
+
+            // --- THIS IS THE NEW PART ---
+            // We pass the form data to the new page using URL parameters
+            const queryString = new URLSearchParams({
+                busNumber: busNumber,
+                busName: busName,
+                route: route,
+                comments: comments
+            }).toString();
+
+            // Redirect to the new sharing.html page
+            window.location.href = `sharing.html?${queryString}`;
+        });
+    </script>
+</body>
+</html>

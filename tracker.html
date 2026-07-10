@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Track a Bus - Live Bus Tracker</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 1rem;
+            color: #333;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 2rem;
+            background-color: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        }
+        h1 {
+            text-align: center;
+            color: #1c1e21;
+        }
+
+        /* --- Map Styling --- */
+        #map {
+            height: 500px;
+            width: 100%;
+            border-radius: 8px;
+            margin-top: 1.5rem;
+            border: 1px solid #ddd;
+        }
+
+        /* --- Form Styling --- */
+        .track-form {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        #bus-id-input {
+            flex-grow: 1;
+            padding: 0.85rem;
+            font-size: 1rem;
+            border: 1px solid #dddfe2;
+            border-radius: 8px;
+        }
+        .btn {
+            border: none;
+            border-radius: 8px;
+            padding: 0.85rem 1.5rem;
+            font-size: 1rem;
+            font-weight: bold;
+            color: #ffffff;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+        }
+        .btn-green {
+            background-color: #28a745;
+        }
+        .btn-green:hover {
+            opacity: 0.9;
+        }
+
+        /* --- Status Message Styling --- */
+        #status {
+            text-align: center;
+            margin-top: 1rem;
+            font-weight: 600;
+            min-height: 1.2em;
+        }
+        .status-success {
+            color: #1c1e21;
+        }
+        .status-error {
+            color: #d9534f;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Live Bus Tracker</h1>
+
+        <div class="track-form">
+            <input type="text" id="bus-id-input" placeholder="Enter Bus Name to track (e.g., City Express)">
+            <button id="track-btn" class="btn btn-green">Track</button>
+        </div>
+
+        <a href="/">Back to Home</a>
+
+        <div id="map"></div>
+
+        <div id="status" class="status-success">Enter a Bus Name and click 'Track'</div>
+    </div>
+
+    <script>
+        // --- Get HTML Elements ---
+        const busIdInput = document.getElementById('bus-id-input');
+        const trackButton = document.getElementById('track-btn');
+        const statusEl = document.getElementById('status');
+        
+        // Use relative path (this was our earlier fix)
+        const SERVER_URL = '';
+
+        // --- Initialize the Map ---
+        const map = L.map('map').setView([13.2160, 77.7262], 13); // Centered on Doddaballapura
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        // --- Global variables ---
+        let busMarker = null; 
+        let trackingInterval = null; 
+        let currentTrackingId = null; // This will now hold the "Bus Name"
+
+        // --- Track Button Event ---
+        trackButton.addEventListener('click', () => {
+            // The ID is now a Name, but the variable logic is the same
+            const busId = busIdInput.value.trim(); 
+            if (!busId) {
+                showError('Please enter a Bus Name.');
+                return;
+            }
+            
+            startTracking(busId);
+        });
+
+        function startTracking(busId) {
+            if (trackingInterval) {
+                clearInterval(trackingInterval);
+            }
+            if (busMarker) {
+                busMarker.remove();
+                busMarker = null;
+            }
+
+            currentTrackingId = busId;
+            showStatus(`Tracking Bus: ${currentTrackingId}...`);
+
+            fetchBusLocation(); // Fetch immediately
+
+            trackingInterval = setInterval(fetchBusLocation, 5000); // Fetch every 5 seconds
+        }
+
+        // --- UPDATED Main Function to Get Location ---
+        async function fetchBusLocation() {
+            if (!currentTrackingId) return;
+
+            try {
+                // This is the new URL. We encode the name in case it has spaces.
+                const busName = encodeURIComponent(currentTrackingId);
+                const response = await fetch(`${SERVER_URL}/get_location_by_name/${busName}`);
+                
+                const result = await response.json();
+
+                if (result.success) {
+                    // We found the bus!
+                    const busData = result.data;
+                    const lat = busData.latitude;
+                    const lon = busData.longitude;
+                    
+                    updateMap(lat, lon, busData);
+                } else {
+                    // API returned an error (e.g., "Bus not found")
+                    showError(result.message);
+                    clearInterval(trackingInterval);
+                }
+            } catch (err) {
+                // Server is down or network error
+                showError('Cannot connect to tracking server.');
+                clearInterval(trackingInterval);
+            }
+        }
+
+        // --- Function to Update the Map ---
+        function updateMap(lat, lon, busData) {
+            const latLng = [lat, lon];
+            
+            const popupContent = `
+                <b>${busData.busName} (ID: ${busData.busNumber})</b><br>
+                Route: ${busData.route}<br>
+                Comments: ${busData.comments}<br>
+                Last updated: ${new Date(busData.last_updated).toLocaleTimeString()}
+            `;
+
+            if (busMarker) {
+                busMarker.setLatLng(latLng);
+                busMarker.setPopupContent(popupContent);
+            } else {
+                busMarker = L.marker(latLng).addTo(map);
+                busMarker.bindPopup(popupContent).openPopup();
+            }
+
+            map.setView(latLng, 16); 
+            showStatus(`Location for ${busData.busName} updated.`);
+        }
+        
+        // --- Helper functions for messages ---
+        function showStatus(message) {
+            statusEl.textContent = message;
+            statusEl.className = 'status-success';
+        }
+        function showError(message) {
+            statusEl.textContent = message;
+            statusEl.className = 'status-error';
+        }
+
+    </script>
+</body>
+</html>
